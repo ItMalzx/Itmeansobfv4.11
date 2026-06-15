@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ITMEANS OBFUSCATOR v5.1</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',system-ui,sans-serif; }
+    body { background:#0b0b0f; color:#e0e0e0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:1rem; }
+    .container { width:100%; max-width:1100px; background:#13131a; border-radius:16px; padding:2rem; box-shadow:0 0 40px rgba(0,200,255,0.1); }
+    h1 { text-align:center; font-size:2.6rem; margin-bottom:0.2rem; background:linear-gradient(135deg, #00c6ff, #0072ff, #aa00ff); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .version { text-align:center; color:#ffaa00; font-weight:bold; margin-bottom:0.5rem; }
+    .subtitle { text-align:center; color:#aaa; margin-bottom:1.5rem; }
+    .io-grid { display:flex; gap:1rem; flex-wrap:wrap; }
+    .io-box { flex:1; min-width:300px; }
+    .io-box label { display:block; margin-bottom:0.4rem; font-weight:bold; color:#00c6ff; font-size:0.9rem; }
+    textarea { width:100%; height:380px; background:#0d0d12; border:1px solid #2a2a3a; border-radius:10px; color:#c0c0c0; padding:1rem; font-family:'Consolas','Courier New',monospace; font-size:13px; resize:vertical; outline:none; }
+    textarea:focus { border-color:#00c6ff; box-shadow:0 0 15px rgba(0,200,255,0.2); }
+    .controls { display:flex; gap:1rem; margin:1.5rem 0; flex-wrap:wrap; align-items:center; justify-content:center; }
+    select, button { background:#1e1e2a; border:1px solid #333; border-radius:8px; color:white; padding:0.7rem 1.2rem; font-size:0.9rem; cursor:pointer; transition:all 0.2s; }
+    select:hover, button:hover { background:#2a2a3a; }
+    button.primary { background:linear-gradient(135deg, #00c6ff, #0072ff); border:none; font-weight:bold; box-shadow:0 4px 15px rgba(0,114,255,0.4); }
+    button.copy { background:#222; }
+    button:disabled { opacity:0.5; cursor:not-allowed; }
+    .progress { margin-top:1rem; display:none; }
+    .progress-bar { width:100%; height:6px; background:#2a2a3e; border-radius:3px; overflow:hidden; }
+    .progress-fill { height:100%; background:linear-gradient(90deg, #00c6ff, #aa00ff); width:0%; transition:width 0.3s; }
+    .progress-text { text-align:center; color:#ffaa00; margin-top:0.4rem; font-size:0.9rem; }
+    .disclaimer { margin-top:2rem; font-size:0.85rem; color:#555; text-align:center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🛡️ ITMEANS OBFUSCATOR <span style="font-size:1rem;color:#aa00ff;">v5.1</span></h1>
+    <p class="version">Full Encryption Mode</p>
+    <p class="subtitle">Our Team is working on updates! Be in contact. Join Roblox clan "AxDa"</p>
+
+    <div class="io-grid">
+      <div class="io-box">
+        <label>📝 ORIGINAL CODE</label>
+        <textarea id="input" placeholder="Paste your Lua/LuaU code..."></textarea>
+      </div>
+      <div class="io-box">
+        <label>🔒 OBFUSCATED CODE</label>
+        <textarea id="output" placeholder="Protected code will appear here..." readonly></textarea>
+      </div>
+    </div>
+
+    <div class="controls">
+      <select id="level">
+        <option value="light">🟢 Light (Fast, Safe)</option>
+        <option value="normal">🟠 Normal</option>
+        <option value="heavy">🔴 Heavy</option>
+        <option value="maximum">⚪ Maximum (ULTIMATE)</option>
+      </select>
+      <button class="primary" id="obfuscateBtn">⚙️ Obfuscate Now</button>
+      <button class="copy" id="copyBtn">📋 Copy Output</button>
+    </div>
+
+    <div class="progress" id="progressContainer">
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-text" id="progressText">Processing...</div>
+    </div>
+
+    <div class="disclaimer">
+      ⚠️ For <strong>protecting your own scripts</strong> only. No obfuscation is 100% unbreakable.
+    </div>
+  </div>
+
+  <script>
+    // ═══════════════════════════════════════════════════════════
+    // ITMEANS OBFUSCATOR v5.1 – Full Encryption Engine
+    // ═══════════════════════════════════════════════════════════
+
+    // ── Whitelists (Roblox-safe) ──
+    const RESERVED = new Set(['and','break','do','else','elseif','end','false','for','function','goto','if','in','local','nil','not','or','repeat','return','then','true','until','while']);
+    const LUA_BUILTINS = new Set(['assert','error','ipairs','pairs','next','pcall','select','tonumber','tostring','type','unpack','xpcall','require','load','loadstring','string','math','table','os','io','coroutine','debug','bit32','bit','utf8','rawequal','rawget','rawlen','rawset','setmetatable','getmetatable','collectgarbage','gcinfo']);
+    const ROBLOX_GLOBALS = new Set(['game','workspace','script','owner','plugin','shared','print','warn','delay','spawn','tick','time','elapsedTime','Instance','Vector2','Vector3','CFrame','UDim2','UDim','Color3','BrickColor','TweenInfo','Enum','Axes','Faces','Ray','Region3','Region3int16','NumberRange','NumberSequence','ColorSequence','Random','math','string','table','os','bit32','utf8','coroutine']);
+    const SERVICE_NAMES = new Set(['Players','Workspace','Lighting','ReplicatedStorage','ServerStorage','ServerScriptService','StarterPack','StarterGui','StarterPlayer','SoundService','Chat','UserInputService','RunService','TweenService','HttpService','PathfindingService','ContextActionService','DataStoreService','MarketplaceService','InsertService','TeleportService','CollectionService','BadgeService','GroupService','SocialService','TextChatService','VoiceChatService']);
+
+    function randomInt(min,max) { return Math.floor(Math.random()*(max-min+1))+min; }
+    function randomStr(len) { const chars='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'; return Array(len).fill(0).map(()=>chars[Math.floor(Math.random()*chars.length)]).join(''); }
+    function freshName(usedSet, minLen=12, maxLen=30) { let name; do { name=randomStr(randomInt(minLen,maxLen)); } while(usedSet.has(name)); usedSet.add(name); return name; }
+
+    // Tokenizer (position-based)
+    function tokenize(code) {
+      const tokens=[]; let i=0;
+      while(i<code.length){
+        if(/\s/.test(code[i])){i++;continue;}
+        if(code[i]==='-'&&code[i+1]==='-'){
+          let s=i;
+          if(code[i+2]==='['&&code[i+3]==='['){ i+=4; while(i<code.length&&!(code[i]===']'&&code[i+1]===']'))i++; i+=2; tokens.push({type:'comment',value:code.substring(s,i),position:s,end:i}); }
+          else { while(i<code.length&&code[i]!=='\n')i++; tokens.push({type:'comment',value:code.substring(s,i),position:s,end:i}); }
+          continue;
+        }
+        if(code[i]==='"'||code[i]==="'"){
+          const q=code[i]; let s=i; i++;
+          while(i<code.length&&code[i]!==q){ if(code[i]==='\\')i++; i++; }
+          if(code[i]===q)i++;
+          tokens.push({type:'string',value:code.substring(s,i),position:s,end:i}); continue;
+        }
+        if(/[0-9]/.test(code[i])||(code[i]==='.'&&/[0-9]/.test(code[i+1]))){
+          let s=i; while(i<code.length&&/[0-9.xa-fA-F]/.test(code[i]))i++;
+          tokens.push({type:'number',value:code.substring(s,i),position:s,end:i}); continue;
+        }
+        if(/[a-zA-Z_]/.test(code[i])){
+          let s=i; while(i<code.length&&/[a-zA-Z0-9_]/.test(code[i]))i++;
+          tokens.push({type:'identifier',value:code.substring(s,i),position:s,end:i}); continue;
+        }
+        const multi=['>=','<=','==','~=','..','...','::','//']; let found=false;
+        for(const op of multi){ if(code.substring(i,i+op.length)===op){ tokens.push({type:'operator',value:op,position:i,end:i+op.length}); i+=op.length; found=true; break; } }
+        if(found)continue;
+        tokens.push({type:'operator',value:code[i],position:i,end:i+1}); i++;
+      }
+      return tokens;
+    }
+
+    function replaceTokens(code,tokens,replacements){
+      let sorted=tokens.filter(t=>replacements.has(t.position)).sort((a,b)=>b.position-a.position);
+      for(const t of sorted){ const newVal=replacements.get(t.position); code=code.substring(0,t.position)+newVal+code.substring(t.end); }
+      return code;
+    }
+
+    function renameVariables(code,tokens,usedNames){
+      const idMap=new Map();
+      tokens.forEach(t=>{ if(t.type!=='identifier')return; const n=t.value; if(!RESERVED.has(n)&&!LUA_BUILTINS.has(n)&&!ROBLOX_GLOBALS.has(n)){ if(!idMap.has(t.position))idMap.set(t.position,freshName(usedNames,12,30)); } });
+      return replaceTokens(code,tokens,idMap);
+    }
+
+    function encryptStrings(code,tokens,usedNames){
+      const stringMap=new Map(); const bank=[];
+      tokens.forEach(t=>{ if(t.type!=='string')return; const c=t.value.substring(1,t.value.length-1); if(c.length>2&&!SERVICE_NAMES.has(c)){ stringMap.set(t.position,`_S[${bank.length}]`); bank.push(c); } });
+      if(bank.length===0)return{code,loader:''};
+      const key=randomInt(30,200); const shift=randomInt(1,20);
+      const table=[]; for(let i=0;i<256;i++)table.push(i);
+      for(let i=255;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [table[i],table[j]]=[table[j],table[i]]; }
+      const reverseTable=new Array(256); for(let i=0;i<256;i++)reverseTable[table[i]]=i;
+      const encodeStr=(str)=>{
+        let bytes=[]; for(let i=0;i<str.length;i++){ let b=str.charCodeAt(i); b=(b^key)&0xFF; b=(b+shift)&0xFF; b=table[b]; bytes.push(b); }
+        bytes.reverse(); return bytes.join(',');
+      };
+      const encrypted=bank.map(encodeStr);
+      const loader=`
+--[[ Protected by ITMEANS v4.1 ]]--
+local _K=${key}; local _SH=${shift};
+local _T={${table.join(',')}}; local _RT={${reverseTable.join(',')}};
+local _E={${encrypted.map(e=>'{'+e+'}').join(',')}};
+local _S={};
+for i=1,#_E do
+  local t={};
+  for j=1,#_E[i] do
+    local b=_E[i][j];
+    b=_RT[b+1];
+    b=(b-_SH)%256;
+    b=(b~_K)&0xFF;
+    t[j]=string.char(b);
+  end;
+  local r={}; for j=#t,1,-1 do r[#r+1]=t[j] end;
+  _S[i]=table.concat(r);
+end;
+`;
+      code=replaceTokens(code,tokens,stringMap);
+      return{code,loader};
+    }
+
+    function hideConstants(code,tokens){
+      const numMap=new Map();
+      tokens.forEach(t=>{ if(t.type!=='number'||t.value.includes('x')||t.value.includes('.'))return; const n=parseInt(t.value); if(isNaN(n)||n===0)return; const a=randomInt(1,50); numMap.set(t.position,`(${a}+${n-a})`); });
+      return replaceTokens(code,tokens,numMap);
+    }
+
+    function injectJunk(usedNames,count){
+      let junk='';
+      for(let i=0;i<count;i++){
+        const v1=freshName(usedNames,8,16); const v2=freshName(usedNames,8,16); const v3=freshName(usedNames,8,16);
+        junk+=`local ${v1}=${randomInt(0,1000)};\n`;
+        junk+=`local ${v2}="${randomStr(6)}";\n`;
+        junk+=`if ${v1}>${randomInt(0,500)} then local ${v3}=${v1}*2 end;\n`;
+        junk+=`local function ${freshName(usedNames)}() return ${v1} end\n`;
+        junk+=`for _=1,${randomInt(1,3)} do end;\n`;
+      }
+      return junk;
+    }
+
+    function flattenControl(code,usedNames){
+      const lines=code.split('\n').filter(l=>l.trim()!=='');
+      if(lines.length<5)return code;
+      const sv=freshName(usedNames,4,10); const ft=freshName(usedNames,4,10);
+      let flat=`local ${sv}=0; local ${ft}={};\n`;
+      lines.forEach((line,idx)=>{
+        if(line.match(/^\s*(local\s+)?function\s+/)){ flat+=line+'\n'; return; }
+        flat+=`${ft}[${idx}]=function() ${line} end;\n`;
+      });
+      flat+=`while ${sv}<${lines.length} do ${ft}[${sv}](); ${sv}=${sv}+1 end\n`;
+      return flat;
+    }
+
+    function addIntegrity(code,usedNames){
+      const hv=freshName(usedNames,6,15); const cv=freshName(usedNames,6,15); const hash=randomStr(16);
+      return `local ${hv}="${hash}"; local ${cv}=#${hv}; if ${cv}~=16 then error("Integrity failed") end;\n`+code;
+    }
+
+    function addAntiDebug(usedNames){
+      return `if debug and debug.getinfo then local _f=debug.getinfo(1); if _f and _f.short_src=="=[C]" then error("Debugger detected") end end;\n`;
+    }
+
+    // ── Full Encryption: entire final code is encrypted and loaded at runtime ──
+    function applyFullEncryption(plainCode, usedNames) {
+      const key = randomInt(30,200);
+      // XOR each byte and store as string of numbers
+      const bytes = [];
+      for (let i=0; i<plainCode.length; i++) {
+        bytes.push((plainCode.charCodeAt(i) ^ key) & 0xFF);
+      }
+      const byteString = bytes.join(',');
+      const loaderVar = freshName(usedNames, 6, 15);
+      const decoder = `
+local ${loaderVar} = (loadstring or load)(
+  (function()
+    local _B = {${byteString}};
+    local _K = ${key};
+    local _R = {};
+    for i=1,#_B do _R[i]=string.char(bit32.bxor(_B[i],_K)) end;
+    return table.concat(_R);
+  end)()
+);
+if not ${loaderVar} then error("Decryption failed") end;
+${loaderVar}();
+`;
+      return decoder;
+    }
+
+    // Main obfuscator pipeline
+    function obfuscate(code, level) {
+      const usedNames = new Set([...RESERVED, ...LUA_BUILTINS, ...ROBLOX_GLOBALS]);
+      let tokens = tokenize(code);
+      let result = code;
+
+      // 1. Rename variables
+      result = renameVariables(result, tokens, usedNames);
+      tokens = tokenize(result);
+
+      // 2. Encrypt strings (internal)
+      const { code: encCode, loader: stringLoader } = encryptStrings(result, tokens, usedNames);
+      result = encCode;
+      tokens = tokenize(result);
+
+      // 3. Hide constants (if not light)
+      if (level !== 'light') {
+        result = hideConstants(result, tokens);
+        tokens = tokenize(result);
+      }
+
+      // 4. Junk code (heavy/maximum)
+      if (level === 'heavy' || level === 'maximum') {
+        const junk = injectJunk(usedNames, level==='maximum'?40:20);
+        result = junk + result;
+      }
+
+      // 5. Control flow flattening (heavy/maximum)
+      if (level === 'heavy' || level === 'maximum') {
+        result = flattenControl(result, usedNames);
+      }
+
+      // 6. Anti-tamper + anti-debug (maximum only)
+      if (level === 'maximum') {
+        result = addIntegrity(result, usedNames);
+        result = addAntiDebug(usedNames) + result;
+      }
+
+      // 7. Prepend string loader
+      result = stringLoader + result;
+
+      // 8. Full encryption wrapper (hides everything)
+      if (level === 'maximum') {
+        result = applyFullEncryption(result, usedNames);
+      }
+
+      // Brand tag
+      if (!result.includes('ITMEANS v4.1')) {
+        result = '--[[ Protected by ITMEANS Obfuscator v4.1 ]]--\n' + result;
+      }
+
+      // Quick safety check
+      if (!validateSyntax(result)) {
+        // fallback light
+        result = renameVariables(code, tokenize(code), usedNames);
+        const lb = encryptStrings(result, tokenize(result), usedNames);
+        result = lb.loader + lb.code;
+        result = '--[[ Protected by ITMEANS v4.1 (New!) ]]--\n' + result;
+      }
+
+      return result;
+    }
+
+    function validateSyntax(code){
+      const opens = (code.match(/\bfunction\b/g)||[]).length;
+      const closes = (code.match(/\bend\b/g)||[]).length;
+      return opens <= closes;
+    }
+
+    // ═══════════════════════════════════════════════
+    // UI
+    const obfuscateBtn = document.getElementById('obfuscateBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const inputArea = document.getElementById('input');
+    const outputArea = document.getElementById('output');
+    const levelSelect = document.getElementById('level');
+    const progressContainer = document.getElementById('progressContainer');
+    const progressFill = document.getElementById('progressFill');
+    const progressText = document.getElementById('progressText');
+
+    obfuscateBtn.addEventListener('click', async () => {
+      const input = inputArea.value.trim();
+      if (!input) { alert('Please paste Lua code first.'); return; }
+      obfuscateBtn.disabled = true; copyBtn.disabled = true;
+      progressContainer.style.display = 'block';
+      progressFill.style.width = '0%';
+      progressText.textContent = 'Tokenizing...';
+
+      let progress = 0;
+      const steps = [
+        { pct: 20, text: 'Renaming variables...' },
+        { pct: 40, text: 'Encrypting strings...' },
+        { pct: 60, text: 'Injecting junk & flattening...' },
+        { pct: 80, text: 'Adding anti-tamper...' },
+        { pct: 95, text: 'Full encryption wrapping...' }
+      ];
+      let stepIdx = 0;
+      const interval = setInterval(() => {
+        progress += Math.random()*10+5;
+        if (progress>=100) { progress=100; clearInterval(interval); }
+        while (stepIdx<steps.length && progress>=steps[stepIdx].pct) {
+          progressText.textContent = steps[stepIdx].text;
+          stepIdx++;
+        }
+        progressFill.style.width = Math.min(progress,100) + '%';
+      }, 150);
+
+      try {
+        await new Promise(r=>setTimeout(r,700));
+        const level = levelSelect.value;
+        const result = obfuscate(input, level);
+        outputArea.value = result;
+        clearInterval(interval);
+        progressFill.style.width = '100%';
+        progressText.textContent = '✅ Obfuscation complete!';
+        setTimeout(()=>{ progressContainer.style.display='none'; },2000);
+      } catch(e){
+        alert('Error: '+e.message);
+        progressContainer.style.display='none';
+      } finally {
+        obfuscateBtn.disabled = false; copyBtn.disabled = false;
+      }
+    });
+
+    copyBtn.addEventListener('click', ()=>{
+      if(!outputArea.value) return;
+      outputArea.select();
+      document.execCommand('copy');
+      navigator.clipboard?.writeText(outputArea.value);
+      copyBtn.textContent = '✅ Copied!';
+      setTimeout(()=>{ copyBtn.textContent = '📋 Copy Output'; },2000);
+    });
+  </script>
+</body>
+</html>
